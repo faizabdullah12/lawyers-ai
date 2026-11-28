@@ -1,4 +1,3 @@
-
 export default async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -43,18 +42,28 @@ export default async function handler(req, res) {
         }
 
         // ── 3. Teruskan ke Groq ──
+        // Model bisa diganti tanpa ubah kode: set env var GROQ_MODEL di Vercel.
+        // llama-3.3-70b-versatile sudah dipensiunkan Groq (16 Agu 2026).
+        const chosenModel = model || process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+
+        const payload = {
+            model: chosenModel,
+            messages,
+            temperature: temperature || 0.7,
+            max_tokens: max_tokens || 3000
+        };
+        // Model gpt-oss melakukan "reasoning"; batasi supaya cepat dan jawaban tidak terpotong
+        if (chosenModel.startsWith('openai/gpt-oss')) {
+            payload.reasoning_effort = 'low';
+        }
+
         const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${apiKey}`
             },
-            body: JSON.stringify({
-                model: model || 'llama-3.3-70b-versatile',
-                messages,
-                temperature: temperature || 0.7,
-                max_tokens: max_tokens || 3000
-            })
+            body: JSON.stringify(payload)
         });
 
         const data = await response.json();
